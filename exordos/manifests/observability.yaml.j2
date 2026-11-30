@@ -133,9 +133,15 @@ resources:
         kind: plain
       default_length: 32
 
-  # Dedicated IAM client for Grafana OIDC authentication.
-  # Uses the platform-wide default HS256 signing secret (seeded via SQL
-  # migration, uuid 00000000-0000-0000-0000-000000000001).
+  $core.secret.rsa_keys:
+    grafana_oidc_signing_key:
+      name: "grafana-oidc-signing-key"
+      description: "RSA signing key for Grafana OIDC"
+      project_id: "12345678-c625-4fee-81d5-f691897b8142"
+      constructor:
+        kind: plain
+      bitness: 2048
+
   $core.iam.clients:
     grafana_oidc:
       name: "Grafana OIDC Client"
@@ -144,8 +150,8 @@ resources:
       project_id: "12345678-c625-4fee-81d5-f691897b8142"
       secret: $core.secret.passwords.$grafana_oidc_client_secret:value
       signature_algorithm:
-        kind: HS256
-        secret_uuid: "00000000-0000-0000-0000-000000000001"
+        kind: RS256
+        secret_uuid: $core.secret.rsa_keys.$grafana_oidc_signing_key:uuid
         previous_secret_uuid: null
 
   # OIDC identity provider linked to the Grafana IAM client.
