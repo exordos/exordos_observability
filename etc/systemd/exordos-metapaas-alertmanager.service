@@ -1,0 +1,20 @@
+[Unit]
+Description=Exordos Prometheus Alertmanager
+After=network-online.target
+Wants=network-online.target
+RequiresMountsFor=/persist
+ConditionPathIsMountPoint=/persist
+ConditionPathExists=/etc/exordos_metapaas/alerting/alertmanager.yaml
+
+[Service]
+User=exordos-alerting
+ExecStart=/usr/bin/alertmanager --config.file=/etc/exordos_metapaas/alerting/alertmanager.yaml --storage.path=/persist/alerting/alertmanager --web.listen-address=127.0.0.1:9093 --cluster.listen-address=
+ExecStartPost=/usr/bin/curl --noproxy * --fail --silent --show-error --max-time 1 --retry 8 --retry-connrefused --retry-delay 1 http://127.0.0.1:9093/-/ready
+ExecReload=/usr/bin/curl --noproxy * --fail --silent --show-error --max-time 15 -X POST http://127.0.0.1:9093/-/reload
+Restart=on-failure
+RestartSec=2s
+NoNewPrivileges=true
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

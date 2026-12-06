@@ -35,8 +35,12 @@ else
     "$VENV_PY" -m pip install build
 fi
 
-# `python -m build` refuses to overwrite existing artifacts in dist/,
-# so clean them up before rebuilding.
-rm -rf dist/
+# Build the wheel from the source distribution so renamed modules cannot
+# survive in the package through a stale build/lib directory.
+BUILD_OUTPUT="$(mktemp -d)"
+trap 'rm -rf "$BUILD_OUTPUT"' EXIT
+"$VENV_PY" -m build --outdir "$BUILD_OUTPUT"
 
-"$VENV_PY" -m build --wheel
+mkdir -p dist
+rm -f dist/*.whl
+mv "$BUILD_OUTPUT"/*.whl dist/

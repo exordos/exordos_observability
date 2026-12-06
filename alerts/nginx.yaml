@@ -1,0 +1,20 @@
+groups:
+  - name: availability
+    interval: 30s
+    rules:
+      - alert: NginxDown
+        expr: |
+          nginx_up{job="nginx"} == 0
+          and on (job, instance) up{job="nginx"} == 1
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "The exporter cannot reach NGINX on {{ $labels.instance }}"
+      - alert: NginxExporterDown
+        expr: up{job="nginx"} == 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Cannot scrape the NGINX exporter on {{ $labels.instance }}"

@@ -1,0 +1,53 @@
+name: "alertingaas"
+description: "MetaPaaS plugin for vmalert and Alertmanager"
+schema_version: 1
+version: "{{ version }}"
+api_version: "v1"
+
+requirements:
+  core:
+    from_version: "0.6.0"
+  metapaas:
+    from_version: "1.2.0"
+
+resources:
+  $metapaas.types:
+    alerting:
+      name: alerting
+      element_name: alertingaas
+      package: "{{ artifacts.pypi_package }}"
+      project_id: "4d657461-0000-0000-0000-000000000002"
+
+{% set policies = {
+    'alerting_instance': ['create', 'read', 'update', 'delete'],
+    'alert_rule_set': ['create', 'read', 'update', 'delete'],
+    'alert_receiver': ['create', 'read', 'update', 'delete'],
+    'alerting_version': ['read'],
+} %}
+  $core.iam.permissions:
+{% for policy, actions in policies.items() %}
+{% for action in actions %}
+    {{ policy }}_{{ action }}:
+      name: "exordos_observability.{{ policy }}.{{ action }}"
+{% endfor %}
+{% endfor %}
+
+  $core.iam.permissionbinding:
+{% for policy, actions in policies.items() %}
+{% for action in actions %}
+    {{ policy }}_{{ action }}_binding:
+      role: "726f6c65-0000-0000-0000-000000000002"
+      permission: $core.iam.permissions.${{ policy }}_{{ action }}:uuid
+      project_id: "4d657461-0000-0000-0000-000000000002"
+{% endfor %}
+{% endfor %}
+
+  $alertingaas.types.alerting.versions:
+    v1:
+      name: "vmalert-1.157.0-alertmanager-0.35.1"
+      description: "12345678-c625-4fee-81d5-f691897b8142"
+      image: "{{ images.exordos_metapaas_alerting_dp }}"
+
+exports:
+  v1:
+    link: "$alertingaas.types.alerting.versions.$v1"

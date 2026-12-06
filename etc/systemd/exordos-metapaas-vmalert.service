@@ -1,0 +1,17 @@
+[Unit]
+Description=Exordos VictoriaMetrics alert rule evaluator
+After=network-online.target exordos-metapaas-alertmanager.service
+Wants=network-online.target
+ConditionPathExists=/etc/exordos_metapaas/alerting/metrics.json
+
+[Service]
+User=exordos-alerting
+ExecStart=/opt/exordos_metapaas/.venv/bin/python -m exordos_observability.alerting.dataplane.vmalert
+ExecStartPost=/usr/bin/curl --noproxy * --fail --silent --show-error --max-time 1 --retry 8 --retry-connrefused --retry-delay 1 http://127.0.0.1:8880/health
+ExecReload=/usr/bin/curl --noproxy * --fail --silent --show-error --max-time 15 http://127.0.0.1:8880/-/reload
+Restart=on-failure
+RestartSec=2s
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

@@ -64,6 +64,7 @@ export EXORDOS_USERNAME=admin
 EXORDOS_PASSWORD="$(cat ~/.observability_admin_password)"
 export EXORDOS_PASSWORD
 export EXORDOS_POLL_TIMEOUT=1800
+export EXORDOS_ALERTING_EXAMPLES=1
 
 tox -e 3.12-functional
 REMOTE

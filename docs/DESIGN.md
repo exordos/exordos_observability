@@ -4,7 +4,7 @@ This document is the permanent record of the design behind this repository: why 
 
 ## Context
 
-`exordos_observability` is the observability element for the Exordos platform: a VictoriaMetrics + VictoriaLogs metrics/logs backend, consumed initially by Grafana (AlertManager planned later). Node-level agents (vmagent, vlagent, node_exporter) are baked into the Exordos base image and are out of scope for this repo — this repo is only the *server-side* stack plus the platform glue (manifests, IAM, control-plane code) that lets it be declared and reconciled through Exordos Core.
+`exordos_observability` packages VictoriaMetrics and VictoriaLogs storage, Grafana, and platform alerting for Exordos. The Exordos base image provides vmagent, vlagent, and node_exporter. This repo provides the server-side services and the manifests, IAM, and reconciliation needed to run them through Exordos Core.
 
 This was genuinely greenfield work: no existing element, doc, or code anywhere in the Exordos platform mentioned VictoriaMetrics, Grafana, or observability before this repo existed. The architectural precedent followed is the **metapaas plugin contract** (`exordos_metapaas`), which that platform's own `DESIGN.md` recommends over building a standalone control-plane element (the older pattern used by `exordos_db`, which duplicates ~70% boilerplate per plugin).
 
@@ -13,9 +13,9 @@ This was genuinely greenfield work: no existing element, doc, or code anywhere i
 These were made deliberately during scoping and should not be re-litigated without a good reason:
 
 1. **Built as metapaas plugin(s)**, not a standalone element — reuses the shared metapaas control plane, IAM, and reconciliation machinery.
-2. **"Storages" (VictoriaMetrics+VictoriaLogs) and "consumers" (Grafana, later AlertManager) are independent, composable building blocks** — each is its own plugin type running in its own NodeSet, each independently multi-instantiable (so several fully independent observability clusters can coexist in one Exordos installation, the same way `exordos_s3` supports multiple named `S3Instance`s). A higher-level manifest — `observability.yaml.j2` — composes one instance of each block together for platform-wide shared use, mirroring `communal_s3.yaml.j2` / `communal_pg_cluster.yaml.j2` in the sibling repos.
+2. **Victoria storage, Grafana, and alerting are independently composable.** Each plugin type runs on its own NodeSet and supports multiple instances. `observability.yaml.j2` composes one instance of each for shared platform use.
 3. **Real separate virtual disks** for metrics and logs (plus root), not one shared data disk with subdirectories.
-4. **Phase 1 (this repo's current state) is a full vertical slice**: VictoriaMetrics + VictoriaLogs in single-node mode, wired to a Grafana instance with working datasources and declarative dashboards. AlertManager is explicitly deferred. HA/distributed mode for Victoria is future work, but the data model reserves room for it (mirrors `S3InstanceKind.SINGLE_NODE` / a future `DISTRIBUTED`).
+4. **Phase 1 established the storage and visualization stack.** It provisions single-node VictoriaMetrics and VictoriaLogs, Grafana datasources, and declarative dashboards. Platform alerting extends that stack with metric evaluation and notifications.
 
 Reference repos this was built against (read these before making non-trivial changes — they're the source of truth for the framework, not this doc): `../exordos_metapaas` (framework + `HOW_TO_BUILD_NEW_PAAS.md`), `../exordos_s3` (best full-featured reference plugin — nearly every pattern here was adapted from it), `../exordos_db` (legacy standalone-element pattern, and the clearest example of the "communal" manifest convention), `../exordos_core/docs` (platform manifest grammar, `em/manifest.md`).
 
@@ -41,18 +41,21 @@ exordos_observability/
 │       └── tests_dashboard.yaml.j2          # standalone consumer: exordos_tests CI results dashboard
 ├── etc/{exordos_metapaas/*.conf+logging.yaml, systemd/*.service}
 ├── exordos_observability/
+│   ├── migrations/                  # shared MetaPaaS database schema
 │   ├── victoria/   # slug=victoria, element_name=victoriaaas
 │   │   ├── definition.py, constants.py
 │   │   ├── controlplane/{dm, api, infra/{dm,services}, paas/{dm,services}}
 │   │   ├── dataplane/driver.py
-│   │   ├── migrations/0000-init-victoria.py
 │   │   └── tests/{unit, functional}   # functional/ holds the cross-plugin E2E suite (see below)
-│   └── grafana/    # slug=grafana, element_name=grafanaaas — same shape
+│   ├── grafana/    # slug=grafana, element_name=grafanaaas — same shape
+│   └── alerting/   # slug=alerting, element_name=alertingaas — same shape
 ├── pyproject.toml, tox.ini, Makefile
 └── .github/{workflows/{tests.yaml, build.yml}, scripts/wait-for-element.sh}
 ```
 
-One Python distribution (`exordos_observability`), two `PaaSDefinition`s registered as two `exordos_metapaas_paas` entry points — confirmed workable against `exordos_metapaas/exordos_metapaas/registry.py`'s `discover_paas()`, which just iterates all entry points in that group and keys by `slug`.
+One Python distribution (`exordos_observability`) registers three `PaaSDefinition` entry points in `exordos_metapaas_paas`, keyed by `victoria`, `grafana`, and `alerting`.
+
+All three entry points use the same `exordos_observability/migrations/` directory. RestAlchemy tracks applied steps by UUID, so each installation applies only pending schema changes.
 
 **Naming, verified against `s3aas.yaml.j2`**: `slug="victoria"` / `element_name="victoriaaas"`, `slug="grafana"` / `element_name="grafanaaas"`. The version catalog namespace is `$<element_name>.types.<slug>.versions` (e.g. `$victoriaaas.types.victoria.versions`) — `element_name` and `slug` must never be conflated (this is documented as `HOW_TO_BUILD_NEW_PAAS.md` Pitfall #9, and it's an easy mistake to reintroduce when adding a third plugin later).
 
@@ -90,6 +93,24 @@ Consequences that follow from this decision and are **by design, not bugs**:
 - Datasource-to-dashboard access control is **not** enforced at the model level. If a dashboard is installed on a Grafana instance, it can query any datasource provisioned on that same instance. The assumption is: if EM allowed the dashboard to be installed, the user has access to all datasources on that Grafana. Fine-grained per-dashboard datasource ACLs are a future concern, not a Phase 1 requirement.
 
 This means the `GrafanaInstance` is closer to a "community board" than a per-project sandbox. Projects that need isolation should deploy their own Grafana instance.
+
+### Alerting plugin
+
+`alertingaas` registers the `alerting` type. Each instance runs vmalert and Alertmanager on a single VM. The shared instance reads VictoriaMetrics through vmauth with Basic Auth and uses VictoriaMetrics remote write and authenticated remote read for alert evaluation state. Alertmanager stores its state on the data disk. The agent reconstructs rule sets from the namespaced groups in rules.yaml and reads the metrics connection and webhook receivers from the service configuration files. The services expose their management endpoints on the VM's loopback interface.
+
+- The infra builder provisions the NodeSet and syncs its node keys. The PaaS builder delivers the metrics connection, rule sets, and receivers together in the `alerting_instance_node` derivative. It updates child statuses from the configuration reported by the dataplane. An artifact lookup or load failure aborts the instance update and the SDK retries it on a subsequent builder iteration.
+- `AlertRuleSet` binds one or more groups to an instance. Installed elements can attach `source.kind: inline` or `source.kind: urn` sets to the imported shared instance. The control plane resolves URNs through the Core artifact registry and stores the last fetched source. Each group is namespaced by its set UUID. The dataplane checks the combined candidate rules with vmalert before writing configuration files. A validation failure aborts the whole update and the agent retries on the next reconciliation. Deletion removes the set's rules. The public schema supports metric alert rules with `alert`, `expr`, `for`, `labels`, and `annotations`.
+- `AlertReceiver` binds a webhook with optional bearer authentication. Alertmanager sends firing and resolved groups to every configured webhook. It groups by `alertgroup` and `alertname` and uses 30-second initial grouping, five-minute group updates, and four-hour reminders.
+
+The functional suite includes manifest provisioning and a synthetic metric that fires and resolves through a temporary webhook. See [HOWTO → Platform alerting](HOWTO.md#platform-alerting). The [Notification integration design](DESIGN-alerting-notification.md) describes the proposed event publishing and subscription contract.
+
+`observability` owns the built-in CPU, memory, filesystem capacity and NGINX health rule sets. Node rules use metrics from the base image's node_exporter. The NGINX rules distinguish an exporter that reports NGINX down from a failed scrape of the exporter. The `nginx_dashboard` element provisions the Grafana dashboard independently.
+
+#### Runtime alerts for Core services
+
+[Core Service resources](https://github.com/exordos/exordos_core/blob/master/docs/em/service.md) declare a desired state and reconcile systemd units on a node or node set. A unit name includes a UUID derived from the node UUID and service command. The existing `exordos_em_resource_status` metric reports the Element Manager resource lifecycle. A failed or stopped process can be restarted by systemd or reconciled by the agent between scrapes.
+
+For a few named long-running services, a targeted follow-up can enable the node_exporter systemd collector on the selected hosts and add rules for the expected units. The base image currently does not enable that collector. General coverage for `$core.em.services` needs a per-node signal for the expected enabled units and a signal for their observed runtime state. It should account for node set membership, deliberate disables, completed oneshot services, singleton placement and missing telemetry. Defer that cross-repository work until the metric contract is defined.
 
 ### `observability.yaml.j2` / `example_observability.yaml.j2`
 
@@ -133,7 +154,7 @@ Both `victoriaaas.yaml.j2` and `grafanaaas.yaml.j2` follow `s3aas.yaml.j2`'s ske
 
 ## Explicitly out of scope for Phase 1
 
-AlertManager plugin, VictoriaMetrics/VictoriaLogs HA/distributed mode, cross-element third-party consumer imports (pattern proven in `exordos` CLI's platformizer templates, not built here).
+VictoriaMetrics/VictoriaLogs HA and distributed mode. Platform alerting currently supports single-node metric evaluation and shared delivery channels.
 
 ## Known risks / unverified assumptions — read before extending
 
@@ -150,4 +171,4 @@ The workflow has two jobs, mirroring `exordos_mail` / `exordos_s3` / `exordos_db
 
 - **The chain takes 20+ minutes on a runner.** Measured on the 2026-09-15 run: the metapaas CP image is pulled from repo.exordos.com and net-booted into its VM (~18 min), only then does the CP create the victoria/grafana DP nodes, and those VMs need a few more minutes to boot. The wait step therefore allows 45 min per element. Don't answer a wait timeout by uninstalling/reinstalling: that throws away all of that progress.
 
-Future candidates (not started, no code): AlertManager plugin (third building block, same pattern as Grafana), VictoriaMetrics/VictoriaLogs HA (`kind: distributed`, multiple `NodeSet`s per instance — no existing plugin does this yet, will need new design work). vmauth JWT/IAM integration (Variant I/III in [`docs/DESIGN-victoria-auth.md`](DESIGN-victoria-auth.md)) — currently Basic Auth is used.
+Future work includes recording rules, alerting on logs, per-rule routing, VictoriaMetrics/VictoriaLogs HA, and [vmauth JWT/IAM integration](DESIGN-victoria-auth.md).

@@ -1,5 +1,5 @@
 name: "observability"
-description: "Observability cluster: VictoriaMetrics storage + Grafana consumer, wired with Prometheus/VictoriaLogs datasources."
+description: "Observability cluster with VictoriaMetrics, VictoriaLogs, Grafana and platform alerting."
 schema_version: 1
 version: "{{ version }}"
 api_version: "v1"
@@ -10,6 +10,8 @@ requirements:
   victoriaaas:
     from_version: "0.0.0"
   grafanaaas:
+    from_version: "0.0.0"
+  alertingaas:
     from_version: "0.0.0"
 
 resources:
@@ -72,6 +74,99 @@ resources:
         username: "grafana-reader"
         password: $core.secret.passwords.$vmauth_reader_password:value
       version_ref: $observability.imports.$victoria_v1:version_ref
+
+  $alertingaas.types.alerting.instances:
+    platform_alerting:
+      name: platform-alerting
+      project_id: "12345678-c625-4fee-81d5-f691897b8142"
+      cpu: $observability.imports.$var_default_cores:value
+      ram: $observability.imports.$var_default_ram:value
+      data_disk_size: 10
+      replicas: 1
+      version_ref: $observability.imports.$alerting_v1:version_ref
+      metrics_url: $victoriaaas.types.victoria.instances.$victoria:metrics_endpoint
+      metrics_auth:
+        kind: basic
+        username: grafana-reader
+        password: $core.secret.passwords.$vmauth_reader_password:value
+
+  $alertingaas.types.alerting.instances.$platform_alerting.rule_sets:
+    node_cpu:
+      name: node-cpu
+      project_id: "12345678-c625-4fee-81d5-f691897b8142"
+      instance: $alertingaas.types.alerting.instances.$platform_alerting:uuid
+      source:
+        kind: inline
+        groups:
+          - name: cpu
+            interval: 30s
+            rules:
+              - alert: NodeCPUHigh
+                expr: |
+                  100 * (1 - avg without (cpu) (
+                    sum without (mode) (
+                      rate(node_cpu_seconds_total{
+                        job="node_exporter", mode=~"idle|iowait|steal"
+                      }[2m])
+                    )
+                  )) > 90
+                for: 2m
+                labels:
+                  severity: warning
+                annotations:
+                  summary: "{% raw %}CPU above 90% on {{ $labels.instance }}{% endraw %}"
+
+    node_memory:
+      name: node-memory
+      project_id: "12345678-c625-4fee-81d5-f691897b8142"
+      instance: $alertingaas.types.alerting.instances.$platform_alerting:uuid
+      source:
+        kind: inline
+        groups:
+          - name: memory
+            interval: 30s
+            rules:
+              - alert: NodeMemoryHigh
+                expr: |
+                  100 * (1 - (
+                    node_memory_MemAvailable_bytes{job="node_exporter"}
+                    / (node_memory_MemTotal_bytes{job="node_exporter"} > 0)
+                  )) > 90
+                for: 5m
+                labels:
+                  severity: warning
+                annotations:
+                  summary: "{% raw %}Available memory below 10% on {{ $labels.instance }}{% endraw %}"
+
+    node_disks:
+      name: node-disks
+      project_id: "12345678-c625-4fee-81d5-f691897b8142"
+      instance: $alertingaas.types.alerting.instances.$platform_alerting:uuid
+      source:
+        kind: inline
+        groups:
+          - name: filesystem
+            interval: 30s
+            rules:
+              - alert: NodeFilesystemAlmostFull
+                expr: |
+                  100 * node_filesystem_avail_bytes{
+                    job="node_exporter", fstype!~"rootfs|tmpfs|ramfs|overlay|squashfs"
+                  } / (node_filesystem_size_bytes{job="node_exporter"} > 0) < 10
+                  and node_filesystem_readonly{job="node_exporter"} == 0
+                for: 5m
+                labels:
+                  severity: warning
+                annotations:
+                  summary: "{% raw %}Filesystem {{ $labels.mountpoint }} on {{ $labels.instance }} has less than 10% available{% endraw %}"
+
+    nginx_health:
+      name: nginx-health
+      project_id: "12345678-c625-4fee-81d5-f691897b8142"
+      instance: $alertingaas.types.alerting.instances.$platform_alerting:uuid
+      source:
+        kind: urn
+        urn: "{{ artifacts.nginx_alerts }}"
 
   # Core API base URL used in Grafana OIDC endpoint URLs.
   # Declared as a platform value + selector variable so it can be
@@ -320,6 +415,10 @@ resources:
         address: $victoriaaas.types.victoria.instances.$victoria:index(ipsv4, 0)
 
 imports:
+  alerting_v1:
+    element: "$alertingaas"
+    kind: resource
+    link: "$alertingaas.types.alerting.versions.$v1"
   victoria_v1:
     element: "$victoriaaas"
     kind: "resource"
@@ -342,6 +441,8 @@ imports:
     link: "$core.vs.variables.$default_ram"
 
 exports:
+  alerting_instance:
+    link: "$alertingaas.types.alerting.instances.$platform_alerting"
   victoria_instance:
     link: "$victoriaaas.types.victoria.instances.$victoria"
   grafana_instance:

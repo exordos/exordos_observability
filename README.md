@@ -4,12 +4,13 @@
 
 # Exordos Observability
 
-Exordos Observability is the observability element for the [Exordos](https://github.com/infraguys/exordos_core) platform. It provides a VictoriaMetrics + VictoriaLogs metrics/logs backend and a Grafana consumer, packaged as [MetaPaaS](https://github.com/infraguys/exordos_metapaas) plugins and wired together by a composition manifest into one shared platform-wide observability cluster.
+Exordos Observability provides VictoriaMetrics, VictoriaLogs, Grafana, and platform alerting for Exordos. The composition manifest connects the MetaPaaS plugins into a shared observability stack.
 
 ## Plugins
 
 - **`victoriaaas`** (slug `victoria`) — VictoriaMetrics + VictoriaLogs storage building block
 - **`grafanaaas`** (slug `grafana`) — Grafana consumer with declaratively provisioned datasources and dashboards
+- **`alertingaas`** (slug `alerting`) — vmalert and Alertmanager with declarative rule sets and webhooks
 
 ## Repository layout
 
@@ -21,7 +22,7 @@ exordos_observability/
 │   ├── images/              # DP install/bootstrap scripts
 │   └── manifests/           # element + composition manifests
 ├── etc/                     # DP config templates + systemd units
-├── exordos_observability/   # Python package (victoria + grafana plugins)
+├── exordos_observability/   # Python package (victoria, grafana, alerting)
 ├── pyproject.toml, tox.ini, Makefile
 └── .github/workflows/
 ```

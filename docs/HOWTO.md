@@ -24,6 +24,7 @@ conventions, see [`AGENTS.md`](AGENTS.md).
 - [Nginx dashboard](#nginx-dashboard)
 - [Element status dashboard](#element-status-dashboard)
 - [Compute dashboard](#compute-dashboard)
+- [Platform alerting](#platform-alerting)
 
 ---
 
@@ -1278,3 +1279,66 @@ absent at its start (created) or are absent at its end (deleted), so an object
 that lived a shorter time than one interval is counted on both. One that lived
 less than the 15 s write period can be missed. An interval that had no data at its start is skipped, so a gap in the
 metrics does not show up as everything being created at once.
+## Platform alerting
+
+Install `alertingaas` before installing or updating `observability`. The shared composition connects the exported `alerting_instance` to the VictoriaMetrics endpoint. The instance evaluates installed rules as soon as it starts. Configure a receiver to start sending notifications.
+
+### Built-in rule sets
+
+`observability` installs these rule sets on `platform-alerting`.
+
+| Rule set | Fires when |
+| --- | --- |
+| `node-cpu` | CPU activity averaged across cores exceeds 90% for two minutes. Idle, I/O wait and steal time are excluded. |
+| `node-memory` | Available memory falls below 10% for five minutes. |
+| `node-disks` | A writable filesystem has less than 10% of its capacity available to ordinary processes for five minutes. Temporary and image filesystems such as tmpfs, overlay and squashfs are excluded. |
+| `nginx-health` | The exporter reports NGINX down for five minutes, or the configured `nginx` scrape target fails for two minutes. |
+
+The node rules use the `node_exporter` scrape job. NGINX rules use the `nginx` job and apply where that exporter is configured. See the [composition manifest](../exordos/manifests/observability.yaml.j2) and [NGINX rule file](../alerts/nginx.yaml).
+
+### Install rules with an element
+
+Install `example_alerting` for an example consumer. It imports the shared instance and adds `node-availability`, which detects failed scrapes of an existing node exporter target. [Inline manifest](../exordos/manifests/example_alerting.yaml.j2)
+
+A rule set can carry several groups, each with its own evaluation interval. For file-backed rules, publish the YAML as a repository artifact and pass its URN in the rule set source. The built-in `nginx-health` set follows that pattern. Update the source to change the active rules. Uninstall the owning element to remove its rules.
+
+### Send alerts to a webhook
+
+Add a receiver under `$alertingaas.types.alerting.instances.$platform_alerting.receivers` in a site-specific copy of `observability`, or use the following standalone manifest. Replace the example URL with an endpoint that accepts Alertmanager webhook JSON and is reachable from the alerting VM.
+
+```yaml
+name: alerting_webhook
+description: Platform operations webhook
+schema_version: 1
+version: "1.0.0"
+api_version: v1
+requirements:
+  core:
+    from_version: "0.0.0"
+  alertingaas:
+    from_version: "0.0.0"
+  observability:
+    from_version: "0.0.1"
+imports:
+  alerting_instance:
+    element: "$observability"
+    kind: resource
+    link: "$alertingaas.types.alerting.instances.$platform_alerting"
+resources:
+  $alerting_webhook.imports.$alerting_instance.receivers:
+    operations:
+      name: operations
+      project_id: "12345678-c625-4fee-81d5-f691897b8142"
+      instance: $alerting_webhook.imports.$alerting_instance:uuid
+      delivery:
+        kind: webhook
+        url: "https://hooks.example.com/alerts"
+```
+
+For a webhook that requires authentication, set `delivery.bearer_token` to a Secret Manager value reference.
+
+For additional webhook destinations, add more resources to the same `receivers` collection with distinct resource keys and URLs.
+
+Alertmanager sends each group to every configured webhook. The initial grouping window is 30 seconds. Group updates, including resolutions, use a five-minute interval.
+
+On the alerting VM, inspect the logs of `exordos-metapaas-alerting-agent`, `exordos-metapaas-vmalert`, and `exordos-metapaas-alertmanager`. Query `/api/v1/rules` on loopback port 8880 for loaded rules and `/api/v2/alerts` on loopback port 9093 for alerts received by Alertmanager.
