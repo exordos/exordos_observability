@@ -3,7 +3,7 @@
 Exordos Observability is the observability element for the
 [Exordos](https://github.com/infraguys/exordos_core) platform. It provides
 a metrics and logs backend (VictoriaMetrics + VictoriaLogs) and a
-visualization layer (Grafana), packaged as
+visualization and platform alerting, packaged as
 [MetaPaaS](https://github.com/infraguys/exordos_metapaas) plugins and
 wired together by a composition manifest into one shared platform-wide
 observability cluster.
@@ -14,8 +14,10 @@ observability cluster.
   compatible metrics with configurable retention.
 - **Logs storage** — VictoriaLogs collects and stores structured logs
   with a native query language.
-- **Visualization** — Grafana provides dashboards and alerting, with
+- **Visualization** — Grafana provides dashboards, with
   datasources and dashboards provisioned declaratively through manifests.
+- **Alerting** — vmalert evaluates declared rules against VictoriaMetrics.
+  Alertmanager sends grouped alerts to webhook receivers.
 
 Node-level agents (vmagent, vlagent, node_exporter) that scrape and ship
 data *into* this stack are baked into the Exordos base image and are out
@@ -23,7 +25,7 @@ of scope for this repository.
 
 ## Architecture
 
-Exordos Observability consists of two independent, composable MetaPaaS
+Exordos Observability consists of three independent, composable MetaPaaS
 plugins, each running on its own NodeSet:
 
 - **`victoriaaas`** (slug `victoria`) — the storages building block. Each
@@ -38,13 +40,16 @@ plugins, each running on its own NodeSet:
   dashboards (`GrafanaDashboard` child resources bound to
   `GrafanaArtifactDashboard` artifacts with polymorphic content sources).
 
-A composition manifest (`observability.yaml.j2`) wires one Victoria
-instance and one Grafana instance together with Prometheus and
-VictoriaLogs datasources, plus a default Node Exporter Full dashboard.
+- **`alertingaas`** (slug `alerting`) — each instance runs vmalert and
+  Alertmanager on a dedicated VM, with child resources for rule sets and receivers.
+
+A composition manifest (`observability.yaml.j2`) creates a shared instance
+of each plugin. Grafana queries VictoriaMetrics and VictoriaLogs, and vmalert
+reads VictoriaMetrics. Applications can attach dashboards and rule sets to the shared instances.
 This mirrors the "communal" pattern used by other Exordos elements
 (e.g. `exordos_s3`'s `communal_s3.yaml.j2`).
 
-Both plugins support multiple independent instances per project, so
+Each plugin supports multiple independent instances per project, so
 several fully independent observability clusters can coexist in one
 Exordos installation.
 
@@ -66,22 +71,20 @@ exordos_observability/
 │       ├── observability.yaml.j2        # composition: 1 victoria + 1 grafana + datasources + dashboard
 │       └── example_observability.yaml.j2 # smaller fixture for functional tests
 ├── etc/                         # DP config templates + systemd units
-├── exordos_observability/       # Python package (one distribution, two plugins)
+├── exordos_observability/       # Python package (one distribution, three plugins)
+│   ├── migrations/              # shared database migrations
 │   ├── victoria/                # slug=victoria, element_name=victoriaaas
 │   │   ├── definition.py        # PaaSDefinition entry point
 │   │   ├── controlplane/        # CP models, API, infra/paas builders
 │   │   ├── dataplane/           # DP driver (runs on the VM)
-│   │   ├── migrations/          # DB migrations
 │   │   └── tests/               # unit + functional tests
-│   └── grafana/                 # slug=grafana, element_name=grafanaaas
-│       └── ... (same shape)
+│   ├── grafana/                 # slug=grafana, element_name=grafanaaas
+│   └── alerting/                # slug=alerting, element_name=alertingaas
 ├── pyproject.toml, tox.ini, Makefile
 └── .github/workflows/           # CI: tests + build
 ```
 
-Each plugin subpackage follows the standard MetaPaaS plugin shape
-(`controlplane/{dm,api,infra,paas}`, `dataplane/driver.py`, `migrations/`)
-documented in
+The plugins follow the MetaPaaS contract documented in
 [`exordos_metapaas/HOW_TO_BUILD_NEW_PAAS.md`](https://github.com/infraguys/exordos_metapaas/blob/main/HOW_TO_BUILD_NEW_PAAS.md).
 
 ## Related projects

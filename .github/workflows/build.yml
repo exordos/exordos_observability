@@ -25,8 +25,7 @@ jobs:
     needs: Build
     uses: exordos/exordos_ci/.github/workflows/element_realm_test.yml@master
     with:
-      # Installed in this order: observability requires both plugins.
-      elements: victoriaaas grafanaaas observability
+      elements: victoriaaas grafanaaas alertingaas observability example_alerting
       version: ${{ needs.Build.outputs.version }}
       # No element gets more than ten minutes to come up.
       element-timeout: 600

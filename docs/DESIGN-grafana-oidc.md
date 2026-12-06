@@ -143,7 +143,7 @@ deserializes the stored dict into the right subclass based on the `kind`
 field. `GrafanaInstance` has **no** `admin_password` field; the password
 lives on the `PasswordAuth` kind model.
 
-### Database schema — `grafana/migrations/0000-init-grafana.py`
+### Database schema — `exordos_observability/migrations/0000-init-grafana.py`
 
 The `auth` column is part of the initial schema, declared in
 `0000-init-grafana.py` alongside the `grafana_instances` table:

@@ -21,11 +21,11 @@ exordos_observability/
 │   └── manifests/*.yaml.j2         # element + composition manifests
 ├── etc/{exordos_metapaas, systemd}/  # DP config templates + systemd units
 ├── exordos_observability/
+│   ├── migrations/                 # shared MetaPaaS database migrations
 │   ├── victoria/                   # slug=victoria, element_name=victoriaaas
 │   │   ├── definition.py           # PaaSDefinition — the plugin's entry point
 │   │   ├── controlplane/{dm,api,infra,paas}/
 │   │   ├── dataplane/driver.py     # runs ON the VM, not the CP
-│   │   ├── migrations/
 │   │   └── tests/{unit,functional}/
 │   └── grafana/                    # same shape
 ├── pyproject.toml, tox.ini, Makefile

@@ -450,7 +450,7 @@ documented for a future Phase B/C evolution and are **not** implemented.
   token-issuance flow). Alternatively `basic_auth_user` + `basic_auth_password`
   if Basic Auth at vmauth is preferred over JWT for the service-to-service
   path.
-- **`exordos_observability/grafana/migrations/`**: a new migration adding the
+- **`exordos_observability/migrations/`**: a new migration adding the
   auth columns to `grafana_datasources`.
 - **`exordos_observability/grafana/dataplane/driver.py`**: when a datasource
   has auth fields, render `jsonData.httpHeaderName1: "Authorization"` +

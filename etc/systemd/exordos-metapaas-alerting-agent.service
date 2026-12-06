@@ -1,0 +1,17 @@
+[Unit]
+Description=Exordos MetaPaaS alerting dataplane agent
+After=network-online.target
+Wants=network-online.target
+RequiresMountsFor=/persist
+ConditionPathIsMountPoint=/persist
+ConditionPathExists=/persist/alerting
+
+[Service]
+TimeoutStopSec=5
+Restart=on-failure
+RestartSec=5s
+KillSignal=SIGINT
+ExecStart=/usr/bin/exordos-universal-agent --config-file /etc/exordos_metapaas/metapaas_alerting_agent.conf
+
+[Install]
+WantedBy=multi-user.target

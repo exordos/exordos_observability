@@ -1,0 +1,39 @@
+name: "example_alerting"
+description: "Example element that adds a node exporter availability rule"
+schema_version: 1
+version: "{{ version }}"
+api_version: "v1"
+
+requirements:
+  core:
+    from_version: "0.0.0"
+  alertingaas:
+    from_version: "0.0.0"
+  observability:
+    from_version: "0.0.1"
+
+imports:
+  alerting_instance:
+    element: "$observability"
+    kind: resource
+    link: "$alertingaas.types.alerting.instances.$platform_alerting"
+
+resources:
+  $example_alerting.imports.$alerting_instance.rule_sets:
+    node_availability:
+      name: node-availability
+      project_id: "12345678-c625-4fee-81d5-f691897b8142"
+      instance: $example_alerting.imports.$alerting_instance:uuid
+      source:
+        kind: inline
+        groups:
+          - name: availability
+            interval: 30s
+            rules:
+              - alert: NodeExporterDown
+                expr: up{job="node_exporter"} == 0
+                for: 2m
+                labels:
+                  severity: critical
+                annotations:
+                  summary: "{% raw %}Cannot scrape node_exporter on {{ $labels.instance }}{% endraw %}"
