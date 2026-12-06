@@ -21,7 +21,7 @@ from gcl_sdk.infra.dm import models as sdk_models
 
 from exordos_observability.alerting import constants as c
 from exordos_observability.alerting.controlplane.dm import models
-from exordos_observability.common.version_ref import parse_disk_image
+from exordos_observability.common import version_ref
 
 ROOT_DISK_SIZE = 8
 
@@ -44,7 +44,7 @@ class AlertingInstance(models.AlertingInstance, ua_models.InstanceWithDerivative
             disks=[
                 {
                     "size": ROOT_DISK_SIZE,
-                    "image": parse_disk_image(self.version_ref),
+                    "image": version_ref.parse_disk_image(self.version_ref),
                     "label": "root",
                 },
                 {

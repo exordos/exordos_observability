@@ -12,7 +12,7 @@
 #    License for the specific language governing permissions and limitations
 #    under the License.
 
-from gcl_iam import controllers as iam
+from gcl_iam.api import controllers as iam
 from restalchemy.api import constants, controllers, field_permissions, resources
 
 from exordos_observability.alerting.controlplane.dm import models

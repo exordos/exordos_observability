@@ -15,10 +15,10 @@
 from gcl_sdk.infra.dm import models as sdk_models
 
 from exordos_observability.alerting.controlplane.infra.dm import models
-from exordos_observability.common.builder import ObservabilityInfraBuilder
+from exordos_observability.common import builder
 
 
-class CoreInfraBuilder(ObservabilityInfraBuilder):
+class CoreInfraBuilder(builder.ObservabilityInfraBuilder):
     def _build_disk_spec(
         self, instance: models.AlertingInstance
     ) -> sdk_models.SetDisksSpec:

@@ -12,13 +12,13 @@
 #    License for the specific language governing permissions and limitations
 #    under the License.
 
-from exordos_metapaas.registry import PaaSDefinition
+from exordos_metapaas import registry
 
+from exordos_observability import migrations
 from exordos_observability.alerting import constants
-from exordos_observability.migrations import MIGRATIONS_PATH
 
 
-class AlertingDefinition(PaaSDefinition):
+class AlertingDefinition(registry.PaaSDefinition):
     slug = constants.SLUG
     element_name = constants.ELEMENT
 
@@ -28,36 +28,36 @@ class AlertingDefinition(PaaSDefinition):
         return routes.AlertingRoute
 
     def get_migrations_path(self):
-        return MIGRATIONS_PATH
+        return migrations.MIGRATIONS_PATH
 
     def get_builders(self, core_username, core_password, core_api_base_url, project_id):
-        from exordos_observability.alerting.controlplane.infra.dm.models import (
-            AlertingInstance as InfraAlertingInstance,
+        from exordos_observability.alerting.controlplane.infra.dm import (
+            models as infra_models,
         )
-        from exordos_observability.alerting.controlplane.infra.services.builder import (
-            CoreInfraBuilder,
+        from exordos_observability.alerting.controlplane.infra.services import (
+            builder as infra_builder,
         )
-        from exordos_observability.alerting.controlplane.paas.dm.models import (
-            AlertingInstance as PaaSAlertingInstance,
+        from exordos_observability.alerting.controlplane.paas.dm import (
+            models as paas_models,
         )
-        from exordos_observability.alerting.controlplane.paas.services.builder import (
-            AlertingInstanceBuilder,
+        from exordos_observability.alerting.controlplane.paas.services import (
+            builder as paas_builder,
         )
 
         return [
-            CoreInfraBuilder(
+            infra_builder.CoreInfraBuilder(
                 core_username=core_username,
                 core_password=core_password,
                 core_api_base_url=core_api_base_url,
                 project_id=project_id,
-                instance_model=InfraAlertingInstance,
+                instance_model=infra_models.AlertingInstance,
             ),
-            AlertingInstanceBuilder(
+            paas_builder.AlertingInstanceBuilder(
                 core_username=core_username,
                 core_password=core_password,
                 core_api_base_url=core_api_base_url,
                 project_id=project_id,
-                instance_model=PaaSAlertingInstance,
+                instance_model=paas_models.AlertingInstance,
             ),
         ]
 

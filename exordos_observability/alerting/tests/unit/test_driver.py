@@ -19,9 +19,7 @@ import pytest
 import yaml
 
 from exordos_observability.alerting import constants as c
-from exordos_observability.alerting.controlplane.paas.dm.models import (
-    AlertingInstanceNode,
-)
+from exordos_observability.alerting.controlplane.paas.dm import models as paas_models
 from exordos_observability.alerting.dataplane import driver as dp
 
 
@@ -237,7 +235,7 @@ def test_reprovisions_runtime_files_after_image_replacement(runtime):
 
 def test_sdk_reconciles_meta_and_working_files(runtime):
     _, actions = runtime
-    node = AlertingInstanceNode(
+    node = paas_models.AlertingInstanceNode(
         uuid=uuid.uuid4(),
         metrics={
             "url": "http://metrics",
@@ -282,7 +280,9 @@ def test_sdk_reconciles_meta_and_working_files(runtime):
     extra_uid = str(uuid.uuid4())
     extra_rules = bundle("up > 0")
     document = yaml.safe_load(original_rules)
-    document["groups"].append({**extra_rules["groups"][0], "name": f"{extra_uid}/health"})
+    document["groups"].append(
+        {**extra_rules["groups"][0], "name": f"{extra_uid}/health"}
+    )
     rules.write_text(yaml.safe_dump(document))
     actual = driver.list(c.NODE_KIND)[0]
     assert actual.value["rule_sets"] == {**node.rule_sets, extra_uid: extra_rules}

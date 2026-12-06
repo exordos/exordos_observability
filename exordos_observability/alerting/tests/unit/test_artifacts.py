@@ -12,13 +12,13 @@
 #    License for the specific language governing permissions and limitations
 #    under the License.
 
+import importlib
+import types
 import uuid
-from importlib import import_module
-from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest import mock
 
 import pytest
-from gcl_sdk.paas.services.builder import PaaSCollection, PaaSResourcePair
+from gcl_sdk.paas.services import builder as paas_builder
 from restalchemy.dm import models as ra_models
 
 from exordos_observability.alerting import constants, definition
@@ -50,7 +50,7 @@ def instance():
 
 @pytest.fixture
 def instance_builder(instance, monkeypatch):
-    monkeypatch.setattr(builder, "create_core_client", Mock())
+    monkeypatch.setattr(builder.client, "create_core_client", mock.Mock())
     return builder.AlertingInstanceBuilder(
         core_username="builder",
         core_password="secret",
@@ -65,7 +65,9 @@ def test_plugin_registers_nested_resources():
     registered_models = {}
     for path, model_ref in plugin.get_agent_models().items():
         module_name, class_name = model_ref.split(":")
-        registered_models[path] = getattr(import_module(module_name), class_name)
+        registered_models[path] = getattr(
+            importlib.import_module(module_name), class_name
+        )
     assert registered_models == {
         "versions": models.AlertingVersion,
         "instances": infra_models.AlertingInstance,
@@ -79,7 +81,7 @@ def test_resolves_new_artifact_and_reuses_saved_content(
 ):
     client = instance_builder._cclient
     client.filter.return_value = [{"uri": "http://repo/alerts.yaml"}]
-    instance_builder._http = Mock()
+    instance_builder._http = mock.Mock()
     instance_builder._http.get.return_value.text = """
 groups:
   - name: availability
@@ -96,7 +98,9 @@ groups:
     monkeypatch.setattr(
         paas_models.AlertingInstance, "get_rule_sets", lambda _: [rule_set]
     )
-    monkeypatch.setattr(models.AlertRuleSet, "update_without_notifying_parent", Mock())
+    monkeypatch.setattr(
+        models.AlertRuleSet, "update_without_notifying_parent", mock.Mock()
+    )
     rule_sets = instance_builder._actualize_rule_sets(instance, None)
     assert instance_builder._actualize_rule_sets(instance, None) == rule_sets
     client.filter.assert_called_once_with("/v1/repo/artifacts/", urn=urn)
@@ -120,11 +124,11 @@ def test_reconciliation_retries_missing_artifact(
         source=sources.ArtifactRules(urn=urn),
         status=models.Status.IN_PROGRESS.value,
     )
-    save = Mock()
-    update_instance = Mock()
+    save = mock.Mock()
+    update_instance = mock.Mock()
     monkeypatch.setattr(ra_models.ModelWithTimestamp, "update", save)
     monkeypatch.setattr(paas_models.AlertingInstance, "update", update_instance)
-    nodeset = SimpleNamespace(nodes={str(uuid.uuid4()): {}})
+    nodeset = types.SimpleNamespace(nodes={str(uuid.uuid4()): {}})
     monkeypatch.setattr(
         paas_models.AlertingInstance, "get_actual_nodeset", lambda _: nodeset
     )
@@ -134,7 +138,7 @@ def test_reconciliation_retries_missing_artifact(
     monkeypatch.setattr(paas_models.AlertingInstance, "get_receivers", lambda _: [])
     client = instance_builder._cclient
     client.filter.side_effect = [[], [{"uri": "http://repo/alerts.yaml"}]]
-    instance_builder._http = Mock()
+    instance_builder._http = mock.Mock()
     instance_builder._http.get.return_value.text = """
 groups:
   - name: availability
@@ -142,7 +146,7 @@ groups:
       - alert: TargetDown
         expr: up == 0
 """
-    collection = PaaSCollection(())
+    collection = paas_builder.PaaSCollection(())
     with pytest.raises(LookupError, match="artifact is missing"):
         instance_builder.actualize_paas_objects(instance, collection)
     assert rule_set.resolved == {}
@@ -201,20 +205,20 @@ def test_reconciles_using_current_nodeset_agent(
     instance, instance_builder, monkeypatch
 ):
     node_uuid = uuid.uuid4()
-    nodeset = SimpleNamespace(nodes={str(node_uuid): {}})
-    rule_set = SimpleNamespace(
+    nodeset = types.SimpleNamespace(nodes={str(node_uuid): {}})
+    rule_set = types.SimpleNamespace(
         uuid=uuid.uuid4(),
         source=sources.InlineRules(
             groups=[{"name": "health", "rules": [{"alert": "Down", "expr": "up == 0"}]}]
         ),
         resolved={},
-        update_without_notifying_parent=Mock(),
+        update_without_notifying_parent=mock.Mock(),
     )
-    receiver = SimpleNamespace(
+    receiver = types.SimpleNamespace(
         uuid=uuid.uuid4(),
         project_id=instance.project_id,
         delivery=delivery.Webhook(url="http://receiver"),
-        update_without_notifying_parent=Mock(),
+        update_without_notifying_parent=mock.Mock(),
     )
     monkeypatch.setattr(
         paas_models.AlertingInstance, "get_actual_nodeset", lambda _: nodeset
@@ -239,8 +243,8 @@ def test_reconciles_using_current_nodeset_agent(
 
     replacement_uuid = uuid.uuid4()
     nodeset.nodes = {str(replacement_uuid): {}}
-    old_node_data = PaaSCollection(
-        (PaaSResourcePair(previous_target, previous_target),)
+    old_node_data = paas_builder.PaaSCollection(
+        (paas_builder.PaaSResourcePair(previous_target, previous_target),)
     )
     (target,) = instance_builder.actualize_paas_objects_source_master(
         instance, nodeset, old_node_data
@@ -259,10 +263,10 @@ def test_reconciles_using_current_nodeset_agent(
         rule_sets=target.rule_sets,
         receivers=target.receivers,
     )
-    node_data = PaaSCollection(
+    node_data = paas_builder.PaaSCollection(
         (
-            PaaSResourcePair(previous_target, previous_target),
-            PaaSResourcePair(target, actual),
+            paas_builder.PaaSResourcePair(previous_target, previous_target),
+            paas_builder.PaaSResourcePair(target, actual),
         )
     )
     instance_builder.actualize_paas_objects(instance, node_data)

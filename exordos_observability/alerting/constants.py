@@ -12,15 +12,15 @@
 #    License for the specific language governing permissions and limitations
 #    under the License.
 
-from pathlib import Path
+import pathlib
 
 SLUG = "alerting"
 ELEMENT = "alertingaas"
 NODE_KIND = "alerting_instance_node"
 PERSISTENT_MOUNT = "/persist"
-DATA_DIR = Path(PERSISTENT_MOUNT) / "alerting"
-CONFIG_DIR = Path("/etc/exordos_metapaas/alerting")
-AGENT_DIR = Path("/var/lib/exordos/exordos_metapaas")
+DATA_DIR = pathlib.Path(PERSISTENT_MOUNT) / "alerting"
+CONFIG_DIR = pathlib.Path("/etc/exordos_metapaas/alerting")
+AGENT_DIR = pathlib.Path("/var/lib/exordos/exordos_metapaas")
 SERVICE_USER = "exordos-alerting"
 VMALERT = "exordos-metapaas-vmalert.service"
 ALERTMANAGER = "exordos-metapaas-alertmanager.service"
