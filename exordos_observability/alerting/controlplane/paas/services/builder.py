@@ -24,7 +24,7 @@ from restalchemy.storage import exceptions as storage_exceptions
 from exordos_observability.alerting import constants as c
 from exordos_observability.alerting.controlplane.dm import models as cp_models
 from exordos_observability.alerting.controlplane.paas.dm import models
-from exordos_observability.common.client import create_core_client
+from exordos_observability.common import client
 
 LOG = logging.getLogger(__name__)
 
@@ -40,7 +40,7 @@ class AlertingInstanceBuilder(builder.PaaSBuilder):
     ):
         super().__init__(instance_model)
         # The Core artifact registry belongs to the nil project.
-        self._cclient = create_core_client(
+        self._cclient = client.create_core_client(
             core_username=core_username,
             core_password=core_password,
             core_api_base_url=core_api_base_url,

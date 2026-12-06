@@ -12,6 +12,6 @@
 #    License for the specific language governing permissions and limitations
 #    under the License.
 
-from pathlib import Path
+import pathlib
 
-MIGRATIONS_PATH = str(Path(__file__).parent)
+MIGRATIONS_PATH = str(pathlib.Path(__file__).parent)

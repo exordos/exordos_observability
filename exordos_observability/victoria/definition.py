@@ -12,12 +12,12 @@
 #    License for the specific language governing permissions and limitations
 #    under the License.
 
-from exordos_metapaas.registry import PaaSDefinition
+from exordos_metapaas import registry
 
-from exordos_observability.migrations import MIGRATIONS_PATH
+from exordos_observability import migrations
 
 
-class VictoriaDefinition(PaaSDefinition):
+class VictoriaDefinition(registry.PaaSDefinition):
     """Victoria storages PaaS as a metapaas plugin.
 
     Control plane manages one VictoriaMetrics + VictoriaLogs single-node
@@ -37,11 +37,11 @@ class VictoriaDefinition(PaaSDefinition):
         return routes.VictoriaRoute
 
     def get_migrations_path(self):
-        return MIGRATIONS_PATH
+        return migrations.MIGRATIONS_PATH
 
     def get_builders(self, core_username, core_password, core_api_base_url, project_id):
-        from exordos_observability.victoria.controlplane.infra.dm.models import (
-            VictoriaInstance as InfraVictoriaInstance,
+        from exordos_observability.victoria.controlplane.infra.dm import (
+            models as infra_models,
         )
         from exordos_observability.victoria.controlplane.infra.services.builder import (
             CoreInfraBuilder,
@@ -59,7 +59,7 @@ class VictoriaDefinition(PaaSDefinition):
                 core_password=core_password,
                 core_api_base_url=core_api_base_url,
                 project_id=project_id,
-                instance_model=InfraVictoriaInstance,
+                instance_model=infra_models.VictoriaInstance,
             ),
             VictoriaInstanceBuilder(instance_model=PaaSVictoriaInstance),
         ]

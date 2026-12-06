@@ -12,6 +12,7 @@
 #    License for the specific language governing permissions and limitations
 #    under the License.
 
+import contextlib
 import json
 import os
 import queue
@@ -19,8 +20,7 @@ import socket
 import threading
 import time
 import uuid
-from contextlib import ExitStack
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http import server as http_server
 
 import pytest
 
@@ -79,7 +79,7 @@ def test_alert_fires_and_resolves_over_webhook(
     alertname = f"ExordosTestAlert_{token}"
     received = queue.Queue()
 
-    class Receiver(BaseHTTPRequestHandler):
+    class Receiver(http_server.BaseHTTPRequestHandler):
         def do_POST(self):
             if self.path != f"/{token}":
                 self.send_error(404)
@@ -111,8 +111,8 @@ def test_alert_fires_and_resolves_over_webhook(
     host = os.environ.get("EXORDOS_ALERT_WEBHOOK_HOST", host)
 
     with (
-        ThreadingHTTPServer(("0.0.0.0", 0), Receiver) as server,
-        ExitStack() as cleanup,
+        http_server.ThreadingHTTPServer(("0.0.0.0", 0), Receiver) as server,
+        contextlib.ExitStack() as cleanup,
     ):
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()

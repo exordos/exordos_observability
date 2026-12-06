@@ -16,11 +16,10 @@ import uuid
 
 import bazooka
 import yaml
-from gcl_sdk.clients.http.base import CollectionBaseClient
+from gcl_sdk.clients.http import base as http_base
 from restalchemy.dm import properties, types, types_dynamic
 
-
-from exordos_observability.alerting.rules import validate_groups
+from exordos_observability.alerting import rules
 
 
 class RuleSource(types_dynamic.AbstractKindModel):
@@ -30,7 +29,7 @@ class RuleSource(types_dynamic.AbstractKindModel):
 
     def load_groups(
         self,
-        core_client: CollectionBaseClient,
+        core_client: http_base.CollectionBaseClient,
         http_client: bazooka.Client,
         resolved: dict,
     ) -> tuple[list[dict], dict]:
@@ -43,11 +42,11 @@ class InlineRules(RuleSource):
     groups = properties.property(types.TypedList(types.Dict()), required=True)
 
     def validate_source(self) -> None:
-        validate_groups(self.groups)
+        rules.validate_groups(self.groups)
 
     def load_groups(
         self,
-        core_client: CollectionBaseClient,
+        core_client: http_base.CollectionBaseClient,
         http_client: bazooka.Client,
         resolved: dict,
     ) -> tuple[list[dict], dict]:
@@ -68,7 +67,7 @@ class ArtifactRules(RuleSource):
 
     def load_groups(
         self,
-        core_client: CollectionBaseClient,
+        core_client: http_base.CollectionBaseClient,
         http_client: bazooka.Client,
         resolved: dict,
     ) -> tuple[list[dict], dict]:
@@ -83,5 +82,5 @@ class ArtifactRules(RuleSource):
         content = yaml.safe_load(response.text)
         if not isinstance(content, dict) or content.keys() != {"groups"}:
             raise ValueError("an alert rule artifact must contain a groups document")
-        groups = validate_groups(content["groups"])
+        groups = rules.validate_groups(content["groups"])
         return groups, {"urn": self.urn, "groups": groups}

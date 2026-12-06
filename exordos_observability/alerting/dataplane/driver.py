@@ -16,16 +16,16 @@ import grp
 import json
 import logging
 import os
+import pathlib
 import subprocess
 import tempfile
-from pathlib import Path
 
 import yaml
 from gcl_sdk.agents.universal.drivers import meta
 from restalchemy.dm import properties, types
 
 from exordos_observability.alerting import constants as c
-from exordos_observability.alerting.rules import validate_groups
+from exordos_observability.alerting import rules
 
 LOG = logging.getLogger(__name__)
 CONFIG_FILES = ("metrics.json", "metrics-password", "rules.yaml", "alertmanager.yaml")
@@ -40,7 +40,7 @@ def _write_file(path, text, *, group=None):
         errors="surrogateescape",
         delete=False,
     ) as stream:
-        temporary = Path(stream.name)
+        temporary = pathlib.Path(stream.name)
         try:
             stream.write(text)
             stream.flush()
@@ -106,7 +106,7 @@ def _read_rule_sets(path):
         return {}
 
     rule_sets = {}
-    for group in validate_groups(groups):
+    for group in rules.validate_groups(groups):
         uid, _, name = group["name"].partition("/")
         if not uid or not name:
             raise ValueError("Expected a rule group named <rule set UUID>/<name>")

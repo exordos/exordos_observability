@@ -12,12 +12,12 @@
 #    License for the specific language governing permissions and limitations
 #    under the License.
 
-from exordos_metapaas.registry import PaaSDefinition
+from exordos_metapaas import registry
 
-from exordos_observability.migrations import MIGRATIONS_PATH
+from exordos_observability import migrations
 
 
-class GrafanaDefinition(PaaSDefinition):
+class GrafanaDefinition(registry.PaaSDefinition):
     """Grafana consumer PaaS as a metapaas plugin.
 
     Control plane manages one Grafana instance per ``GrafanaInstance``, each
@@ -35,11 +35,11 @@ class GrafanaDefinition(PaaSDefinition):
         return routes.GrafanaRoute
 
     def get_migrations_path(self):
-        return MIGRATIONS_PATH
+        return migrations.MIGRATIONS_PATH
 
     def get_builders(self, core_username, core_password, core_api_base_url, project_id):
-        from exordos_observability.grafana.controlplane.infra.dm.models import (
-            GrafanaInstance as InfraGrafanaInstance,
+        from exordos_observability.grafana.controlplane.infra.dm import (
+            models as infra_models,
         )
         from exordos_observability.grafana.controlplane.infra.services.builder import (
             CoreInfraBuilder,
@@ -57,7 +57,7 @@ class GrafanaDefinition(PaaSDefinition):
                 core_password=core_password,
                 core_api_base_url=core_api_base_url,
                 project_id=project_id,
-                instance_model=InfraGrafanaInstance,
+                instance_model=infra_models.GrafanaInstance,
             ),
             GrafanaInstanceBuilder(
                 instance_model=PaaSGrafanaInstance,

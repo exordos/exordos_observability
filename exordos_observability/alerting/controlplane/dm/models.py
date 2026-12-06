@@ -13,7 +13,7 @@
 #    under the License.
 
 import enum
-from urllib.parse import urlsplit
+from urllib import parse
 
 from gcl_sdk.agents.universal.dm import models as ua
 from restalchemy.dm import models, properties, relationships, types, types_dynamic
@@ -22,7 +22,7 @@ from restalchemy.storage.sql import orm
 from exordos_observability.alerting import constants
 from exordos_observability.alerting.controlplane.dm import auth, sources
 from exordos_observability.alerting.controlplane.dm import delivery as delivery_kinds
-from exordos_observability.common.version_ref import build_version_ref
+from exordos_observability.common import version_ref
 
 INSTANCE_TARGET_FIELDS = frozenset(
     (
@@ -48,7 +48,7 @@ class Status(str, enum.Enum):
 
 
 def validate_url(url: str) -> None:
-    parts = urlsplit(url)
+    parts = parse.urlsplit(url)
     if (
         parts.scheme not in ("http", "https")
         or not parts.hostname
@@ -72,11 +72,15 @@ class AlertingVersion(
     version_ref = properties.property(types.String(max_length=4096))
 
     def insert(self, session=None):
-        self.version_ref = build_version_ref(constants.SLUG, str(self.uuid), self.image)
+        self.version_ref = version_ref.build_version_ref(
+            constants.SLUG, str(self.uuid), self.image
+        )
         return super().insert(session=session)
 
     def update(self, session=None, force=False):
-        self.version_ref = build_version_ref(constants.SLUG, str(self.uuid), self.image)
+        self.version_ref = version_ref.build_version_ref(
+            constants.SLUG, str(self.uuid), self.image
+        )
         return super().update(session=session, force=force)
 
 
