@@ -85,6 +85,10 @@ class VersionController(
     __resource__ = resource(models.AlertingVersion, read_only=("version_ref",))
 
 
+class MetricsAuthRequired(exceptions.ValidationErrorException):
+    message = "Provide metrics_auth when updating metrics_url."
+
+
 class InstanceController(
     iam.PolicyBasedController, controllers.BaseResourceControllerPaginated
 ):
@@ -96,6 +100,11 @@ class InstanceController(
         read_only=("status", "ipsv4"),
         write_only=("metrics_auth",),
     )
+
+    def update(self, uuid, **kwargs):
+        if "metrics_url" in kwargs and kwargs.get("metrics_auth") is None:
+            raise MetricsAuthRequired()
+        return super().update(uuid, **kwargs)
 
 
 class RuleSetController(
