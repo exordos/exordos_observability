@@ -102,6 +102,13 @@ This means the `GrafanaInstance` is closer to a "community board" than a per-pro
 - `AlertRuleSet` binds one or more groups to an instance. Installed elements can attach `source.kind: inline` or `source.kind: urn` sets to the imported shared instance. The control plane resolves URNs through the Core artifact registry and stores the last fetched source. Each group is namespaced by its set UUID. The dataplane checks the combined candidate rules with vmalert before writing configuration files. A validation failure aborts the whole update and the agent retries on the next reconciliation. Deletion removes the set's rules. The public schema supports metric alert rules with `alert`, `expr`, `for`, `labels`, and `annotations`.
 - `AlertReceiver` binds a webhook with optional bearer authentication. Alertmanager sends firing and resolved groups to every configured webhook. It groups by `alertgroup` and `alertname` and uses 30-second initial grouping, five-minute group updates, and four-hour reminders.
 
+
+> **TODO before tenant-managed alerting**
+> In the current deployment, administrators configure both `metrics_url` and
+> `delivery.url`. Before granting tenants permission to configure webhook URLs,
+> define and enforce which destinations Alertmanager may reach from the
+> alerting VM, including the policy for internal services.
+
 The functional suite includes manifest provisioning and a synthetic metric that fires and resolves through a temporary webhook. See [HOWTO → Platform alerting](HOWTO.md#platform-alerting). The [Notification integration design](DESIGN-alerting-notification.md) describes the proposed event publishing and subscription contract.
 
 `observability` owns the built-in CPU, memory, filesystem capacity and NGINX health rule sets. Node rules use metrics from the base image's node_exporter. The NGINX rules distinguish an exporter that reports NGINX down from a failed scrape of the exporter. The `nginx_dashboard` element provisions the Grafana dashboard independently.
