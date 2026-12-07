@@ -43,9 +43,7 @@ class VictoriaDefinition(registry.PaaSDefinition):
         from exordos_observability.victoria.controlplane.infra.dm import (
             models as infra_models,
         )
-        from exordos_observability.victoria.controlplane.infra.services.builder import (
-            CoreInfraBuilder,
-        )
+        from exordos_observability.victoria.controlplane.infra.services import builder as infra_builder
         from exordos_observability.victoria.controlplane.paas.dm.models import (
             VictoriaInstance as PaaSVictoriaInstance,
         )
@@ -54,7 +52,7 @@ class VictoriaDefinition(registry.PaaSDefinition):
         )
 
         return [
-            CoreInfraBuilder(
+            infra_builder.CoreInfraBuilder(
                 core_username=core_username,
                 core_password=core_password,
                 core_api_base_url=core_api_base_url,

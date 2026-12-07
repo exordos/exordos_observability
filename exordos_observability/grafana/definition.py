@@ -41,9 +41,7 @@ class GrafanaDefinition(registry.PaaSDefinition):
         from exordos_observability.grafana.controlplane.infra.dm import (
             models as infra_models,
         )
-        from exordos_observability.grafana.controlplane.infra.services.builder import (
-            CoreInfraBuilder,
-        )
+        from exordos_observability.grafana.controlplane.infra.services import builder as infra_builder
         from exordos_observability.grafana.controlplane.paas.dm.models import (
             GrafanaInstance as PaaSGrafanaInstance,
         )
@@ -52,7 +50,7 @@ class GrafanaDefinition(registry.PaaSDefinition):
         )
 
         return [
-            CoreInfraBuilder(
+            infra_builder.CoreInfraBuilder(
                 core_username=core_username,
                 core_password=core_password,
                 core_api_base_url=core_api_base_url,
