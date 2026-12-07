@@ -115,3 +115,60 @@ def test_invalid_credentials_do_not_appear_in_parse_errors(credential_field, met
     with pytest.raises(exceptions.ParseError, match=f"invalid {field}") as error:
         packer.unpack(json.dumps({field: {**value, "kind": "unknown"}}).encode())
     assert "private-value" not in str(error.value)
+
+
+@pytest.mark.parametrize(
+    ("payload", "accepted"),
+    [
+        ({"metrics_url": "https://metrics.example.invalid"}, False),
+        (
+            {
+                "metrics_url": "https://metrics.example.invalid",
+                "metrics_auth": {
+                    "kind": "basic",
+                    "username": "reader",
+                    "password": "fixture",
+                },
+            },
+            True,
+        ),
+        (
+            {
+                "metrics_auth": {
+                    "kind": "basic",
+                    "username": "reader",
+                    "password": "fixture",
+                }
+            },
+            True,
+        ),
+        ({"name": "new name"}, True),
+    ],
+    ids=["url-only", "url-and-auth", "auth-only", "unrelated-field"],
+)
+def test_updating_metrics_url_requires_credentials(monkeypatch, payload, accepted):
+    update = mock.Mock(return_value={"name": "alerting"})
+    monkeypatch.setattr(controllers.iam.PolicyBasedController, "update", update)
+    request = webob.Request.blank(
+        "/",
+        method="PUT",
+        content_type=constants.CONTENT_TYPE_APPLICATION_JSON,
+        body=json.dumps(payload).encode(),
+    )
+    request.api_context = contexts.RequestContext(request)
+    controller = controllers.InstanceController(request)
+    instance_id = uuid.uuid4()
+
+    if not accepted:
+        with pytest.raises(
+            controllers.MetricsAuthRequired, match="Provide metrics_auth"
+        ) as error:
+            controller.do_resource(str(instance_id))
+        assert error.value.get_code() == 400
+        update.assert_not_called()
+        return
+
+    assert controller.do_resource(str(instance_id)).status_int == 200
+    update.assert_called_once()
+    assert update.call_args.args == (instance_id,)
+    assert update.call_args.kwargs.keys() == payload.keys()
