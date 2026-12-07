@@ -13,7 +13,14 @@
 #    under the License.
 
 from gcl_iam.api import controllers as iam
-from restalchemy.api import constants, controllers, field_permissions, resources
+from restalchemy.api import (
+    constants,
+    controllers,
+    field_permissions,
+    packers,
+    resources,
+)
+from restalchemy.common import exceptions
 
 from exordos_observability.alerting.controlplane.dm import models
 
@@ -22,10 +29,43 @@ class AlertingController(controllers.RoutesListController):
     __TARGET_PATH__ = "/v1/types/alerting/"
 
 
-def resource(model, *, read_only=(), hidden=()):
+class AlertingCredentialsPacker(packers.MultipartPacker):
+    _credential_fields = frozenset(("metrics_auth", "delivery"))
+
+    def pack_resource(self, obj):
+        result = super().pack_resource(obj)
+        if isinstance(result, dict):
+            return {
+                name: value
+                for name, value in result.items()
+                if name not in self._credential_fields
+            }
+        return result
+
+    def _parse_value(self, name, value, prop):
+        try:
+            return super()._parse_value(name, value, prop)
+        except (exceptions.RestAlchemyException, TypeError, ValueError):
+            if name in self._credential_fields:
+                # Kind-model parse errors can include the input value.
+                raise exceptions.ParseError(value=f"invalid {name}") from None
+            raise
+
+
+def resource(model, *, read_only=(), hidden=(), write_only=()):
     permissions = field_permissions.Permissions
     fields = {name: {constants.ALL: permissions.RO} for name in read_only}
     fields.update({name: {constants.ALL: permissions.HIDDEN} for name in hidden})
+    fields.update(
+        {
+            name: {
+                constants.ALL: permissions.HIDDEN,
+                constants.CREATE: permissions.RW,
+                constants.UPDATE: permissions.RW,
+            }
+            for name in write_only
+        }
+    )
     return resources.ResourceByRAModel(
         model_class=model,
         convert_underscore=False,
@@ -50,8 +90,11 @@ class InstanceController(
 ):
     __policy_service_name__ = "exordos_observability"
     __policy_name__ = "alerting_instance"
+    __packer__ = AlertingCredentialsPacker
     __resource__ = resource(
-        models.AlertingInstance, read_only=("status", "ipsv4"), hidden=("metrics_auth",)
+        models.AlertingInstance,
+        read_only=("status", "ipsv4"),
+        write_only=("metrics_auth",),
     )
 
 
@@ -71,7 +114,8 @@ class ReceiverController(
 ):
     __policy_service_name__ = "exordos_observability"
     __policy_name__ = "alert_receiver"
+    __packer__ = AlertingCredentialsPacker
     __pr_name__ = "instance"
     __resource__ = resource(
-        models.AlertReceiver, read_only=("status",), hidden=("delivery",)
+        models.AlertReceiver, read_only=("status",), write_only=("delivery",)
     )
