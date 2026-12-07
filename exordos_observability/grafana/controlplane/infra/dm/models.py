@@ -24,7 +24,7 @@ from exordos_observability.grafana import constants as c
 from exordos_observability.grafana.controlplane.dm import auth as auth_kinds
 from exordos_observability.grafana.controlplane.dm import models
 
-ROOT_DISK_SIZE = 6
+ROOT_DISK_SIZE = 8
 
 GRAFANA_CONF_TEMPLATE = """\
 # Grafana node environment configuration
