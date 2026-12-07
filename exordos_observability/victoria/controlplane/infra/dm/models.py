@@ -23,7 +23,7 @@ from exordos_observability.common.version_ref import parse_disk_image
 from exordos_observability.victoria import constants as c
 from exordos_observability.victoria.controlplane.dm import models
 
-ROOT_DISK_SIZE = 6
+ROOT_DISK_SIZE = 8
 
 VICTORIA_CONF_TEMPLATE = """\
 # VictoriaMetrics/VictoriaLogs node environment configuration
