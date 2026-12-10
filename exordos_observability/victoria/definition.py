@@ -43,13 +43,11 @@ class VictoriaDefinition(registry.PaaSDefinition):
         from exordos_observability.victoria.controlplane.infra.dm import (
             models as infra_models,
         )
-        from exordos_observability.victoria.controlplane.infra.services import builder as infra_builder
-        from exordos_observability.victoria.controlplane.paas.dm.models import (
-            VictoriaInstance as PaaSVictoriaInstance,
+        from exordos_observability.victoria.controlplane.infra.services import (
+            builder as infra_builder,
         )
-        from exordos_observability.victoria.controlplane.paas.services.builder import (
-            VictoriaInstanceBuilder,
-        )
+        from exordos_observability.victoria.controlplane.paas.dm import models
+        from exordos_observability.victoria.controlplane.paas.services import builder
 
         return [
             infra_builder.CoreInfraBuilder(
@@ -59,7 +57,7 @@ class VictoriaDefinition(registry.PaaSDefinition):
                 project_id=project_id,
                 instance_model=infra_models.VictoriaInstance,
             ),
-            VictoriaInstanceBuilder(instance_model=PaaSVictoriaInstance),
+            builder.VictoriaInstanceBuilder(instance_model=models.VictoriaInstance),
         ]
 
     def get_agent_models(self):

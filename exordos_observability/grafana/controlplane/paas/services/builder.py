@@ -22,9 +22,11 @@ from gcl_sdk.paas.services import builder
 from restalchemy.dm import filters as ra_filters
 from restalchemy.storage import exceptions as storage_exceptions
 
-from exordos_observability.common.client import create_core_client
+from exordos_observability.common import client
 from exordos_observability.grafana.controlplane.dm import models as cp_models
 from exordos_observability.grafana.controlplane.paas.dm import models
+
+create_core_client = client.create_core_client
 
 LOG = logging.getLogger(__name__)
 AGENT_UUID5_NAME = "grafanaaas"

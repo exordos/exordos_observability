@@ -14,7 +14,6 @@
 
 import re
 
-
 # MetricsQL accepts numeric seconds and compound durations such as 1h30m.
 _DURATION_PARTS = re.compile(
     r"(?:-?[0-9]+(?:\.[0-9]*)?(?:ms|[smhdwyi]))+(?:\$__interval)?|\$__interval",

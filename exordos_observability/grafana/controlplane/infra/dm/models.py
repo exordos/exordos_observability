@@ -19,7 +19,7 @@ from gcl_sdk.agents.universal.dm import models as ua_models
 from gcl_sdk.infra import constants as sdk_c
 from gcl_sdk.infra.dm import models as sdk_models
 
-from exordos_observability.common.version_ref import parse_disk_image
+from exordos_observability.common import version_ref
 from exordos_observability.grafana import constants as c
 from exordos_observability.grafana.controlplane.dm import auth as auth_kinds
 from exordos_observability.grafana.controlplane.dm import models
@@ -159,7 +159,7 @@ class GrafanaInstance(models.GrafanaInstance, ua_models.InstanceWithDerivativesM
                 disks=[
                     {
                         "size": self.root_disk_size,
-                        "image": parse_disk_image(self.version_ref),
+                        "image": version_ref.parse_disk_image(self.version_ref),
                         "label": "root",
                     },
                     {

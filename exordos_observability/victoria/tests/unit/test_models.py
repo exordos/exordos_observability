@@ -17,12 +17,7 @@ import uuid as sys_uuid
 import pytest
 from gcl_sdk.agents.universal.dm import models as ua_models
 
-from exordos_observability.common.version_ref import (
-    build_version_ref,
-    normalize_image,
-    parse_image,
-    parse_version_ref,
-)
+from exordos_observability.common import version_ref
 from exordos_observability.victoria.controlplane.dm import auth, models
 from exordos_observability.victoria.controlplane.paas.dm import models as paas_models
 from exordos_observability.victoria.controlplane.paas.services import builder
@@ -58,32 +53,32 @@ class TestVictoriaVersion:
     def test_build_version_ref_with_http_image(self) -> None:
         uid = sys_uuid.UUID("12345678-1234-1234-1234-123456789012")
         img = "https://repo.example.com/img.raw.zst"
-        ref = build_version_ref("victoria", str(uid), img)
+        ref = version_ref.build_version_ref("victoria", str(uid), img)
         assert ref == f"urn:exordos:victoria:{uid}:{img}"
 
     def test_build_version_ref_with_urn_image_extracts_uuid(self) -> None:
         uid = sys_uuid.UUID("12345678-1234-1234-1234-123456789012")
         img_uuid = "3cd45e03-7925-5ca1-9eec-9bd481f94a89"
         img = f"urn:images:{img_uuid}"
-        ref = build_version_ref("victoria", str(uid), img)
+        ref = version_ref.build_version_ref("victoria", str(uid), img)
         assert ref == f"urn:exordos:victoria:{uid}:{img_uuid}"
 
     def test_build_version_ref_round_trips_through_parse(self) -> None:
         uid = sys_uuid.UUID("12345678-1234-1234-1234-123456789012")
         img = "https://repo.example.com/img.raw.zst"
-        ref = build_version_ref("victoria", str(uid), img)
-        slug, parsed_uuid, parsed_image = parse_version_ref(ref)
+        ref = version_ref.build_version_ref("victoria", str(uid), img)
+        slug, parsed_uuid, parsed_image = version_ref.parse_version_ref(ref)
         assert slug == "victoria"
         assert parsed_uuid == str(uid)
         assert parsed_image == img
-        assert parse_image(ref) == img
+        assert version_ref.parse_image(ref) == img
 
     def test_build_version_ref_changes_when_image_changes(self) -> None:
         uid = sys_uuid.UUID("12345678-1234-1234-1234-123456789012")
-        ref1 = build_version_ref(
+        ref1 = version_ref.build_version_ref(
             "victoria", str(uid), "https://repo.example.com/img1.raw.zst"
         )
-        ref2 = build_version_ref(
+        ref2 = version_ref.build_version_ref(
             "victoria", str(uid), "https://repo.example.com/img2.raw.zst"
         )
         assert ref1 != ref2
@@ -91,19 +86,21 @@ class TestVictoriaVersion:
     def test_build_version_ref_same_for_same_uuid_and_image(self) -> None:
         uid = sys_uuid.UUID("12345678-1234-1234-1234-123456789012")
         img = "https://repo.example.com/img.raw.zst"
-        assert build_version_ref("victoria", str(uid), img) == build_version_ref(
+        assert version_ref.build_version_ref(
             "victoria", str(uid), img
-        )
+        ) == version_ref.build_version_ref("victoria", str(uid), img)
 
     def test_normalize_image_extracts_uuid_from_urn(self) -> None:
         assert (
-            normalize_image("urn:images:3cd45e03-7925-5ca1-9eec-9bd481f94a89")
+            version_ref.normalize_image(
+                "urn:images:3cd45e03-7925-5ca1-9eec-9bd481f94a89"
+            )
             == "3cd45e03-7925-5ca1-9eec-9bd481f94a89"
         )
 
     def test_normalize_image_passes_http_url_through(self) -> None:
         assert (
-            normalize_image("https://repo.example.com/img.raw.zst")
+            version_ref.normalize_image("https://repo.example.com/img.raw.zst")
             == "https://repo.example.com/img.raw.zst"
         )
 
@@ -170,7 +167,9 @@ class TestValidateUpdate:
                 "logs_disk_size": _DiskShrinkProp(old_value=20, dirty=False),
             },
         )
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match="metrics_disk_size shrink is not supported"
+        ):
             stub._validate_update()
 
     def test_logs_disk_shrink_raises(self) -> None:
@@ -182,5 +181,5 @@ class TestValidateUpdate:
                 "logs_disk_size": _DiskShrinkProp(old_value=20, dirty=True),
             },
         )
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="logs_disk_size shrink is not supported"):
             stub._validate_update()
