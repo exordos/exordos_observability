@@ -16,13 +16,12 @@ import uuid as sys_uuid
 
 from gcl_sdk.infra.dm import models as sdk_models
 
-from exordos_observability.common.builder import ObservabilityInfraBuilder
-from exordos_observability.common.version_ref import parse_disk_image
+from exordos_observability.common import builder, version_ref
 from exordos_observability.victoria import constants as c
 from exordos_observability.victoria.controlplane.infra.dm import models
 
 
-class CoreInfraBuilder(ObservabilityInfraBuilder):
+class CoreInfraBuilder(builder.ObservabilityInfraBuilder):
     def __init__(
         self,
         core_username: str,
@@ -46,7 +45,7 @@ class CoreInfraBuilder(ObservabilityInfraBuilder):
             disks=[
                 {
                     "size": models.ROOT_DISK_SIZE,
-                    "image": parse_disk_image(instance.version_ref),
+                    "image": version_ref.parse_disk_image(instance.version_ref),
                     "label": "root",
                 },
                 {

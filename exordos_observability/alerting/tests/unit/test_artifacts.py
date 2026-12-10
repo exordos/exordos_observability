@@ -109,7 +109,7 @@ groups:
     new_urn = f"urn:artifacts:{uuid.uuid4()}"
     rule_set.source = sources.ArtifactRules(urn=new_urn)
     instance_builder._http.get.return_value.text = "groups: [invalid]"
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="a group supports name, interval and rules"):
         instance_builder._actualize_rule_sets(instance, None)
     assert rule_set.resolved == {"urn": urn, **rule_sets[str(rule_set.uuid)]}
 

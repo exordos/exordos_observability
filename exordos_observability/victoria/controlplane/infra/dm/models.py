@@ -19,7 +19,7 @@ from gcl_sdk.agents.universal.dm import models as ua_models
 from gcl_sdk.infra import constants as sdk_c
 from gcl_sdk.infra.dm import models as sdk_models
 
-from exordos_observability.common.version_ref import parse_disk_image
+from exordos_observability.common import version_ref
 from exordos_observability.victoria import constants as c
 from exordos_observability.victoria.controlplane.dm import models
 
@@ -217,7 +217,7 @@ class VictoriaInstance(models.VictoriaInstance, ua_models.InstanceWithDerivative
                 disks=[
                     {
                         "size": ROOT_DISK_SIZE,
-                        "image": parse_disk_image(self.version_ref),
+                        "image": version_ref.parse_disk_image(self.version_ref),
                         "label": "root",
                     },
                     {

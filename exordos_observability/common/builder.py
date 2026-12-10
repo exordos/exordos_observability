@@ -23,7 +23,9 @@ from gcl_sdk.infra.dm import models as sdk_models
 from gcl_sdk.infra.services import builder
 from restalchemy.dm import filters as dm_filters
 
-from exordos_observability.common.client import create_core_client
+from exordos_observability.common import client
+
+create_core_client = client.create_core_client
 
 LOG = logging.getLogger(__name__)
 

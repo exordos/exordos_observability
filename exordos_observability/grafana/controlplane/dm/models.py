@@ -18,7 +18,7 @@ from gcl_sdk.agents.universal.dm import models as ua_models
 from restalchemy.dm import models, properties, relationships, types, types_dynamic
 from restalchemy.storage.sql import orm
 
-from exordos_observability.common.version_ref import build_version_ref
+from exordos_observability.common import version_ref as common_version_ref
 from exordos_observability.grafana import constants as c
 from exordos_observability.grafana import utils as u
 from exordos_observability.grafana.controlplane.dm import auth as auth_kinds
@@ -52,11 +52,15 @@ class GrafanaVersion(
     )
 
     def insert(self, session=None):
-        self.version_ref = build_version_ref(c.GRAFANA_SLUG, str(self.uuid), self.image)
+        self.version_ref = common_version_ref.build_version_ref(
+            c.GRAFANA_SLUG, str(self.uuid), self.image
+        )
         super().insert(session=session)
 
     def update(self, session=None, force=False):
-        self.version_ref = build_version_ref(c.GRAFANA_SLUG, str(self.uuid), self.image)
+        self.version_ref = common_version_ref.build_version_ref(
+            c.GRAFANA_SLUG, str(self.uuid), self.image
+        )
         super().update(session=session, force=force)
 
 

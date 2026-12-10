@@ -130,14 +130,14 @@ class TestUrnDashboardSource:
         import pytest
 
         src = sources.UrnDashboardSource(urn=self.URN)
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="requires an authenticated core_client"):
             src.dashboard()
 
     def test_dashboard_raises_for_non_artifact_urn(self) -> None:
         import pytest
 
         src = sources.UrnDashboardSource(urn="urn:images:12345678")
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="Not an artifact URN"):
             src.dashboard(core_client=FakeCoreClient({}))
 
     def test_dashboard_raises_when_artifact_not_found(self) -> None:
@@ -282,7 +282,7 @@ class TestAbstractDashboardSource:
         src = DummySource()
         try:
             src.dashboard()
-            assert False, "expected NotImplementedError"
+            raise AssertionError("expected NotImplementedError")
         except NotImplementedError:
             pass
 
@@ -293,7 +293,7 @@ class TestAbstractDashboardSource:
         src = DummySource()
         try:
             src.source_digest()
-            assert False, "expected NotImplementedError"
+            raise AssertionError("expected NotImplementedError")
         except NotImplementedError:
             pass
 
