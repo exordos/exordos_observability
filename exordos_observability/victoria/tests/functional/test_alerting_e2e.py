@@ -117,7 +117,7 @@ def test_alert_fires_and_resolves_over_webhook(
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         cleanup.callback(server.shutdown)
-        base = {"project_id": alerting_instance["project_id"], "instance": instance_id}
+        base = {"project_id": alerting_instance["project_id"]}
 
         hook = client.create(
             receivers,
